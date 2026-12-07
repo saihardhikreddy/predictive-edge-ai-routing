@@ -106,12 +106,21 @@ class TriageResult:
         return HEADER_BYTES + self.raw_bytes
 
 
+# Medical emergencies that contain the VIOLENCE stem "attack". Without this, "heart attack"
+# scored MEDICAL + VIOLENCE and went on air as a violent incident.
+NOT_VIOLENCE = ("heart attack", "panic attack", "asthma attack")
+
+
 def classify(text: str) -> Tuple[str, float, List[str]]:
     t = text.lower()
+    t_violence = t
+    for phrase in NOT_VIOLENCE:
+        t_violence = t_violence.replace(phrase, " ")
     score = 0.0
     tokens: List[str] = []
     for name, stems, weight in HAZARD_LEXICON:
-        if any(s in t for s in stems):
+        haystack = t_violence if name == "VIOLENCE" else t
+        if any(s in haystack for s in stems):
             score += weight
             tokens.append(name)
     if text.count("!") >= 2:

@@ -65,5 +65,27 @@ class TriageEdgeCaseTests(unittest.TestCase):
         self.assertEqual(triage.decode(bytes([0x82, 9, 1])), "EMERGENCY_SOS: SOS")
 
 
+class MedicalAttackTests(unittest.TestCase):
+    """'heart attack' and friends are medical, not violence."""
+
+    def test_heart_attack_is_not_violence(self):
+        for text in ("My dad is having a heart attack, need a doctor",
+                     "panic attack in room 12, please come",
+                     "Asthma attack near the gym, she can't breathe"):
+            with self.subTest(text=text):
+                _, _, tokens = triage.classify(text)
+                self.assertNotIn("VIOLENCE", tokens)
+
+    def test_heart_attack_still_medical(self):
+        _, _, tokens = triage.classify("heart attack at the canteen")
+        self.assertIn("MEDICAL", tokens)
+
+    def test_real_attack_still_violence(self):
+        for text in ("someone is attacking people with a knife", "heart attack and a gun attack outside"):
+            with self.subTest(text=text):
+                _, _, tokens = triage.classify(text)
+                self.assertIn("VIOLENCE", tokens)
+
+
 if __name__ == "__main__":
     unittest.main()

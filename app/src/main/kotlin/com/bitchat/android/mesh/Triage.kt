@@ -22,16 +22,21 @@ object Triage {
         Triple("URGENT", listOf("urgent", "emergency", "asap", "immediately"), 1.0),
     )
 
+    private val notViolence = listOf("heart attack", "panic attack", "asthma attack")
+
     data class Result(val intent: String, val urgency: Double, val wireText: String, val rawBytes: Int, val wireBytes: Int)
 
     fun process(text: String, enabled: Boolean = true): Result {
         val raw = text.toByteArray(Charsets.UTF_8).size
         if (!enabled) return Result(ROUTINE, 1.0, text, raw, raw)
         val t = text.lowercase()
+        // "heart attack" is MEDICAL, not VIOLENCE (same rule as simulation/triage.py)
+        val tViolence = notViolence.fold(t) { acc, phrase -> acc.replace(phrase, " ") }
         var score = 0.0
         val tokens = ArrayList<String>()
         for ((name, stems, w) in lexicon) {
-            if (stems.any { t.contains(it) }) {
+            val haystack = if (name == "VIOLENCE") tViolence else t
+            if (stems.any { haystack.contains(it) }) {
                 score += w
                 tokens += name
             }
