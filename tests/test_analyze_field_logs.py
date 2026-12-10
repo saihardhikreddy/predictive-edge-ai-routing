@@ -110,5 +110,42 @@ class AnalyzeFieldLogsTests(unittest.TestCase):
                                  "- A quarantined S (true positive, 3s after the attack started)"])
 
 
+    def test_summary_table_counts_each_message_once_per_mode(self):
+        # Three phones, one MARL SOS delivered twice (only the first copy counts), one MARL
+        # message lost, one flooding message delivered. The table is the field test's result,
+        # so check every column of both rows, the HELLO line and the battery line.
+        import contextlib
+        import io
+        self._write("a.csv", "".join([
+            "900,A,START,,,,,,,,,nick=Asha,90\n",
+            "1000,A,ORIG,M,m1,A,C,,,,,EMERGENCY_SOS trapped,90\n",
+            "1000,A,ORIG,M,m2,A,C,,,,,hello,90\n",
+            "1000,A,ORIG,F,m3,A,B,,,,,hello,90\n",
+            "1500,A,TX_OK,M,m1,,,B,,,100,Data,\n",
+            "1550,A,TX_OK,F,m3,,,B,,,50,Data,\n",
+            "1900,A,TX_OK,,,,,B,,,30,Hello,\n",
+            "2500,A,DELACK_RX,M,m1,,,,,,,1500,88\n",
+        ]))
+        self._write("b.csv", "".join([
+            "1600,B,TX_OK,M,m1,,,C,,,100,Data,\n",
+            "1700,B,TX_FAIL,M,m1,,,C,,,100,Data,\n",
+            "2100,B,DELIVER,M,m1,A,C,,,1,,,\n",
+            "2200,B,DELIVER,F,m3,A,B,,,1,,,\n",
+        ]))
+        self._write("c.csv", "".join([
+            "1800,C,TX_OK,,m1,,,B,,,20,Ack,\n",   # no mode column: taken from the message
+            "2000,C,DELIVER,M,m1,A,C,,,2,,,\n",
+        ]))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), unittest.mock.patch("sys.argv", ["x", self.tmp.name]):
+            afl.main()
+        lines = out.getvalue().splitlines()
+        self.assertEqual(lines[2], "Phones: Asha (A), B (B), C (C)")
+        self.assertIn("| MARL | 2 | 1 | 50% | 100% | 1500.0 | 2.0 | 3.0 | 4.0 | 320 | 1 |", lines)
+        self.assertIn("| Flooding | 1 | 1 | 100% | – | – | 1.0 | 1.0 | 1.0 | 50 | 0 |", lines)
+        self.assertIn("HELLO/encounter traffic (shared by both modes): 1 frames, 30 bytes.", lines)
+        self.assertIn("- Asha: 90% → 88% (Δ 2 pts)", lines)
+        self.assertNotIn("## Sinkhole", lines)
+
 if __name__ == "__main__":
     unittest.main()
