@@ -29,6 +29,20 @@ class AnalyzeFieldLogsTests(unittest.TestCase):
         rows = afl.load([self.tmp.name])
         self.assertEqual(len(rows), 1)
 
+    def test_folder_load_picks_up_upper_case_csv_names(self):
+        self._write("node_A.CSV", "1000,A,SEND,MARL,m1,A,B,,,,,,90\n")
+        self._write("node_B.csv", "2000,B,RECV,MARL,m1,A,B,,,,,,80\n")
+        self._write("notes.txt", "not a log")
+        rows = afl.load([self.tmp.name])
+        self.assertEqual([r["node"] for r in rows], ["A", "B"])
+
+    def test_folder_without_csv_files_is_reported(self):
+        empty = os.path.join(self.tmp.name, "empty")
+        os.mkdir(empty)
+        with unittest.mock.patch("sys.stderr") as err:
+            self.assertEqual(afl.load([empty]), [])
+        self.assertIn("no .csv files", "".join(c.args[0] for c in err.write.call_args_list))
+
     def test_load_skips_bad_timestamps_and_sorts(self):
         p = self._write("b.csv", "2000,B,RECV,MARL,m1,A,B,,,,,,80\nnot-a-number,B,X,,,,,,,,,,\n1000,A,SEND,MARL,m1,A,B,,,,,,90\n")
         rows = afl.load([p])

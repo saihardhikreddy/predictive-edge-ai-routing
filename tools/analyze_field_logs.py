@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import glob
 import os
 import statistics as st
 import sys
@@ -29,7 +28,12 @@ from datetime import datetime
 def load(paths):
     rows = []
     for p in paths:
-        files = glob.glob(os.path.join(p, "*.csv")) if os.path.isdir(p) else [p]
+        # Any case of .csv: phones and Windows copies can name a log "node_A.CSV", which the
+        # old "*.csv" glob skipped without a word on Linux and macOS.
+        files = sorted(os.path.join(p, f) for f in os.listdir(p) if f.lower().endswith(".csv")) \
+            if os.path.isdir(p) else [p]
+        if os.path.isdir(p) and not files:
+            print(f"warning: no .csv files in {p}", file=sys.stderr)
         for f in files:
             # utf-8-sig: a log opened and re-saved in Excel starts with a byte-order mark, which
             # glued itself to the first header ("\ufeffts_ms"), so every row was skipped in silence.
