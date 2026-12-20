@@ -43,6 +43,14 @@ class AnalyzeFieldLogsTests(unittest.TestCase):
             self.assertEqual(afl.load([empty]), [])
         self.assertIn("no .csv files", "".join(c.args[0] for c in err.write.call_args_list))
 
+    def test_a_missing_path_is_reported_and_the_rest_still_load(self):
+        good = self._write("a.csv", "1000,A,SEND,MARL,m1,A,B,,,,,,90\n")
+        missing = os.path.join(self.tmp.name, "*.csv")  # an unmatched glob passed through literally
+        with unittest.mock.patch("sys.stderr") as err:
+            rows = afl.load([missing, good])
+        self.assertEqual([r["node"] for r in rows], ["A"])
+        self.assertIn("does not exist", "".join(c.args[0] for c in err.write.call_args_list))
+
     def test_load_skips_bad_timestamps_and_sorts(self):
         p = self._write("b.csv", "2000,B,RECV,MARL,m1,A,B,,,,,,80\nnot-a-number,B,X,,,,,,,,,,\n1000,A,SEND,MARL,m1,A,B,,,,,,90\n")
         rows = afl.load([p])

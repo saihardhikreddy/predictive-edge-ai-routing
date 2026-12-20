@@ -28,6 +28,12 @@ from datetime import datetime
 def load(paths):
     rows = []
     for p in paths:
+        # A mistyped path (or a shell glob that matched nothing and was passed through as the
+        # literal "field_logs/*.csv") used to end the run with a FileNotFoundError traceback,
+        # throwing away the logs that did exist. Say which one is missing and carry on.
+        if not os.path.exists(p):
+            print(f"warning: {p} does not exist, skipped", file=sys.stderr)
+            continue
         # Any case of .csv: phones and Windows copies can name a log "node_A.CSV", which the
         # old "*.csv" glob skipped without a word on Linux and macOS.
         files = sorted(os.path.join(p, f) for f in os.listdir(p) if f.lower().endswith(".csv")) \
