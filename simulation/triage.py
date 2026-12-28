@@ -134,10 +134,24 @@ def classify(text: str) -> Tuple[str, float, List[str]]:
     return intent, score, tokens
 
 
+# Counts written out as words ("two people trapped") are as common in a panicked SOS as digits.
+NUMBER_WORDS = {
+    w: i + 1
+    for i, w in enumerate(
+        "one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+        "fifteen sixteen seventeen eighteen nineteen twenty".split()
+    )
+}
+_PEOPLE_RE = re.compile(
+    r"\b(\d{1,3}|" + "|".join(NUMBER_WORDS) + r")\s+(?:people|persons?|students?|of us|injured|stranded)"
+)
+
+
 def _people_count(text: str) -> int:
-    m = re.search(r"\b(\d{1,3})\s+(?:people|persons?|students?|of us|injured|stranded)", text.lower())
+    m = _PEOPLE_RE.search(text.lower())
     if m:
-        return min(int(m.group(1)), 255)
+        n = m.group(1)
+        return min(int(n) if n.isdigit() else NUMBER_WORDS[n], 255)
     return 0
 
 

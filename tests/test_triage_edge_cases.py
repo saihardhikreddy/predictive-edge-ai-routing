@@ -40,6 +40,15 @@ class TriageEdgeCaseTests(unittest.TestCase):
     def test_people_count_is_capped_at_one_byte(self):
         self.assertEqual(triage._people_count("999 people stranded near gate"), 255)
 
+    def test_people_count_reads_number_words(self):
+        self.assertEqual(triage._people_count("Two people trapped under the stairs"), 2)
+        self.assertEqual(triage._people_count("SOS, twelve students stranded near the gate"), 12)
+        self.assertEqual(triage._people_count("one person unconscious"), 1)
+        # "someone" / "anyone" contain "one" but are not a count
+        self.assertEqual(triage._people_count("someone injured near block B"), 0)
+        r = triage.encode("SOS fire, three people trapped and bleeding")
+        self.assertIn("people=3", triage.decode(r.encoded))
+
     def test_people_count_reads_a_single_person(self):
         # "1 person" and "1 student" used to count as nobody, so the SOS went out without
         # saying anyone was there, while "2 people" was carried.

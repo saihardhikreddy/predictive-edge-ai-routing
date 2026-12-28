@@ -50,11 +50,19 @@ object Triage {
         if (intent != SOS) {
             return Result(intent, if (intent == URGENT) 2.5 else 1.0, text, raw, raw)
         }
-        val people = Regex("""\b(\d{1,3})\s+(people|persons?|students?|of us|injured|stranded)""").find(t)?.groupValues?.get(1)
+        val people = PEOPLE.find(t)?.groupValues?.get(1)?.let { NUMBER_WORDS[it]?.toString() ?: it }
         val core = tokens.filter { it != "URGENT" && it != "HELP" }.take(4)
         val wire = "SOS[" + core.joinToString(",") + "]" + (people?.let { "p$it" } ?: "")
         return Result(SOS, 5.0, wire, raw, wire.toByteArray().size)
     }
+
+    // Same as simulation/triage.py: "two people trapped" carries p2, like "2 people trapped".
+    private val NUMBER_WORDS = ("one two three four five six seven eight nine ten eleven twelve thirteen " +
+        "fourteen fifteen sixteen seventeen eighteen nineteen twenty").split(" ")
+        .withIndex().associate { (i, w) -> w to i + 1 }
+    private val PEOPLE = Regex(
+        """\b(\d{1,3}|""" + NUMBER_WORDS.keys.joinToString("|") + """)\s+(people|persons?|students?|of us|injured|stranded)"""
+    )
 
     val ROUTINE_CORPUS = listOf(
         "Hey, where are you right now? Meet me near the main gate in 10 minutes.",
