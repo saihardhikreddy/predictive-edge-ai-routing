@@ -4,6 +4,7 @@
 Usage:
     python tools/analyze_field_logs.py field_logs/*.csv
     python tools/analyze_field_logs.py field_logs/ --since 2026-10-10T14:00 --until 2026-10-10T14:30
+    python tools/analyze_field_logs.py field_logs/ --since 2026-10-10 --until 2026-10-10   (the whole day)
 
 Prints a Markdown summary per routing mode:
   - messages originated / delivered (a message counts once, whichever copy arrived)
@@ -22,7 +23,7 @@ import os
 import statistics as st
 import sys
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 
 def load(paths):
@@ -79,6 +80,17 @@ def cli_time(s):
         raise argparse.ArgumentTypeError(f"'{s}' is not a date and time like 2026-10-10T14:00") from None
 
 
+def cli_until(s):
+    """--until: a bare date ("2026-10-10") means the end of that day. It used to mean its first
+    millisecond (midnight), so "--until 2026-10-10" dropped the whole test day and printed
+    "No rows in range." --since keeps the start of the day, so the pair covers the day."""
+    t = cli_time(s)
+    if t is not None and len(s.strip()) == 10:
+        day = datetime.fromisoformat(s.strip())
+        t = int((day + timedelta(days=1)).timestamp() * 1000) - 1
+    return t
+
+
 def fmt(xs, unit=""):
     xs = [x for x in xs if x is not None]
     if not xs:
@@ -109,7 +121,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="+")
     ap.add_argument("--since", type=cli_time)
-    ap.add_argument("--until", type=cli_time)
+    ap.add_argument("--until", type=cli_until)
     a = ap.parse_args()
     lo, hi = a.since, a.until
     if lo is not None and hi is not None and lo > hi:

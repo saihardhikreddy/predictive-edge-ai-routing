@@ -97,6 +97,26 @@ class AnalyzeFieldLogsTests(unittest.TestCase):
                 self.assertNotIn("Traceback", err.getvalue())
         self.assertEqual(afl.cli_time("2026-10-10T14:00"), afl.parse_time("2026-10-10T14:00"))
 
+    def test_until_a_bare_date_covers_that_whole_day(self):
+        import contextlib
+        import io
+        day_start = afl.parse_time("2026-10-10T00:00")
+        next_day = afl.parse_time("2026-10-11T00:00")
+        self.assertEqual(afl.cli_until("2026-10-10"), next_day - 1)
+        self.assertEqual(afl.cli_until("2026-10-10T14:30"), afl.parse_time("2026-10-10T14:30"))
+        self.assertEqual(afl.cli_time("2026-10-10"), day_start)  # --since: start of the day
+        p = self._write("g.csv", "".join([
+            f"{day_start + 3_600_000},A,START,,,,,,,,,nick=Alpha,90\n",
+            f"{next_day + 3_600_000},A,START,,,,,,,,,nick=Late,80\n",
+        ]))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), unittest.mock.patch(
+                "sys.argv", ["x", p, "--since", "2026-10-10", "--until", "2026-10-10"]):
+            afl.main()
+        self.assertNotIn("No rows in range", out.getvalue())
+        self.assertIn("Alpha (A)", out.getvalue())
+        self.assertNotIn("Late", out.getvalue())
+
     def test_fmt(self):
         self.assertEqual(afl.fmt([]), "–")
         self.assertEqual(afl.fmt([None, None]), "–")
