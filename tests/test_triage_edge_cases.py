@@ -95,6 +95,16 @@ class MedicalAttackTests(unittest.TestCase):
                 _, _, tokens = triage.classify(text)
                 self.assertIn("VIOLENCE", tokens)
 
+    def test_stems_match_only_at_the_start_of_a_word(self):
+        # "begun" holds "gun": substring search read it as a weapon.
+        for text in ("The lecture has begun, come to hall 2", "The quiz has begun!"):
+            with self.subTest(text=text):
+                self.assertEqual(triage.classify(text)[2], [])
+        for text, token in (("a man with a gun at the gate", "VIOLENCE"), ("gunshots near block A", "VIOLENCE"),
+                            ("she is bleeding", "BLEEDING"), ("two injured", "INJURED")):
+            with self.subTest(text=text):
+                self.assertIn(token, triage.classify(text)[2])
+
 
 if __name__ == "__main__":
     unittest.main()

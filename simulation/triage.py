@@ -111,6 +111,15 @@ class TriageResult:
 NOT_VIOLENCE = ("heart attack", "panic attack", "asthma attack")
 
 
+# A stem counts only where a word starts: plain substring search read "begun" as "gun" and
+# "the lecture has begun" went out as a violent incident. Stems stay prefixes, so "bleeding"
+# and "injured" still match.
+_STEM_RES = {
+    name: re.compile("|".join(r"\b" + re.escape(s) for s in stems))
+    for name, stems, _ in HAZARD_LEXICON
+}
+
+
 def classify(text: str) -> Tuple[str, float, List[str]]:
     t = text.lower()
     t_violence = t
@@ -120,7 +129,7 @@ def classify(text: str) -> Tuple[str, float, List[str]]:
     tokens: List[str] = []
     for name, stems, weight in HAZARD_LEXICON:
         haystack = t_violence if name == "VIOLENCE" else t
-        if any(s in haystack for s in stems):
+        if _STEM_RES[name].search(haystack):
             score += weight
             tokens.append(name)
     if text.count("!") >= 2:

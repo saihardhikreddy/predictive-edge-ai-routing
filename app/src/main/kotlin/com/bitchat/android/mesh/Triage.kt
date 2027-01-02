@@ -22,6 +22,7 @@ object Triage {
         Triple("URGENT", listOf("urgent", "emergency", "asap", "immediately"), 1.0),
     )
 
+    // Stems match only where a word starts ("begun" is not "gun"), as in simulation/triage.py.
     private val notViolence = listOf("heart attack", "panic attack", "asthma attack")
 
     data class Result(val intent: String, val urgency: Double, val wireText: String, val rawBytes: Int, val wireBytes: Int)
@@ -36,7 +37,7 @@ object Triage {
         val tokens = ArrayList<String>()
         for ((name, stems, w) in lexicon) {
             val haystack = if (name == "VIOLENCE") tViolence else t
-            if (stems.any { haystack.contains(it) }) {
+            if (stems.any { stem -> Regex("\\b" + Regex.escape(stem)).containsMatchIn(haystack) }) {
                 score += w
                 tokens += name
             }
